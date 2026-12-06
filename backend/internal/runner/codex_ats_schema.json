@@ -106,7 +106,8 @@
           "importance",
           "status",
           "evidence",
-          "suggestion"
+          "suggestion",
+          "aliases"
         ],
         "properties": {
           "keyword": {
@@ -132,6 +133,12 @@
           },
           "suggestion": {
             "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

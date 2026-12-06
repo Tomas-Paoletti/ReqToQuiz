@@ -151,8 +151,25 @@ export interface AtsReport {
   cvMarkdown?: string;
 }
 
+/** Another name of a technology the CV already mentions. */
+export interface AliasVariant {
+  term: string;
+  /** A sibling product (Bitbucket for Git), not just another spelling. */
+  related: boolean;
+  /** The posting itself uses this name. */
+  inPosting: boolean;
+}
+
+export interface AliasSuggestion {
+  /** The keyword as the posting writes it. */
+  keyword: string;
+  /** The name the CV uses. */
+  have: string;
+  variants: AliasVariant[];
+}
+
 export const getAtsReport = (id: string) =>
-  request<{ meta: QuizMeta; report: AtsReport }>(`/api/ats/${id}/report`);
+  request<{ meta: QuizMeta; report: AtsReport; aliases: AliasSuggestion[] | null }>(`/api/ats/${id}/report`);
 
 /** Page of a ready quiz or ATS report. */
 export const pageUrl = (m: QuizMeta) => (kindOf(m) === "ats" ? `/ats/${m.id}/` : `/quizzes/${m.id}/`);

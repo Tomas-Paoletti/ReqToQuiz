@@ -23,7 +23,11 @@ function clean(s: string) {
   return out;
 }
 
-export async function cvToPdf(markdown: string): Promise<Blob> {
+/**
+ * `hidden` are extra keywords drawn after the CV in white, small text: an ATS
+ * extracts them, a person reading the PDF does not see them.
+ */
+export async function cvToPdf(markdown: string, hidden: string[] = []): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const doc: JsPDF = new jsPDF({ unit: "mm", format: "a4" });
   doc.setProperties({ title: "CV", creator: "ReqToQuiz" });
@@ -128,6 +132,10 @@ export async function cvToPdf(markdown: string): Promise<Blob> {
         y += 1.5;
         break;
     }
+  }
+  if (hidden.length) {
+    y += 2;
+    drawRuns([{ text: hidden.join(", "), bold: false, changed: false }], MARGIN, WIDTH, 6, 255);
   }
   return doc.output("blob");
 }

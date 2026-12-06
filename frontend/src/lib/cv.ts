@@ -57,6 +57,88 @@ export const stripMarks = (s: string) => s.replace(/[\u0001\u0002]/g, "");
 /** Unfilled placeholders like [X%] or [N] left by the suggestions. */
 export const placeholders = (s: string) => s.match(/\[[^\]\n]{1,12}\]/g) ?? [];
 
+// --- alternate names ------------------------------------------------------------
+
+const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
+
+/**
+ * Index of the first whole-name mention of `term` in `text` at or after
+ * `from` (same rules as the backend: "React" is not in "React.js" nor
+ * "React Native", "JS" not in "Node.js"; names of 1-2 chars match exact case).
+ */
+export function findTerm(text: string, term: string, from = 0, to = text.length): number {
+  const exact = [...term].length <= 2;
+  const hay = exact ? text : text.toLowerCase();
+  const needle = exact ? term : term.toLowerCase();
+  for (let i = hay.indexOf(needle, from); i >= 0 && i + needle.length <= to; i = hay.indexOf(needle, i + 1)) {
+    const p = text[i - 1];
+    const j = i + needle.length;
+    const n = text[j];
+    if (isWord(p) || p === "#" || p === "+" || (p === "." && isWord(text[i - 2]))) continue;
+    if (isWord(n) || n === "#" || n === "+" || (n === "." && /\p{L}/u.test(text[j + 1] ?? ""))) continue;
+    // "React" followed by " Native": part of another name.
+    if (/^ (Native|Boot|Actions|CI|Core|Compose)\b/i.test(text.slice(j, j + 9))) continue;
+    return i;
+  }
+  return -1;
+}
+
+const SKILLS_HEADING = /^[\u0001\u0002]*##\s+.*(habilidad|skill|tecnolog|conocimiento|herramienta|stack|competencia|tools|technical)/im;
+
+/** [start, end) of the skills section of the CV, or null. */
+function skillsSection(text: string): [number, number] | null {
+  const m = SKILLS_HEADING.exec(text);
+  if (!m) return null;
+  const start = m.index + m[0].length;
+  const next = text.slice(start).search(/^[\u0001\u0002]*##\s/m);
+  return [start, next < 0 ? text.length : start + next];
+}
+
+export interface AliasInsert {
+  /** Name the CV already uses, after which the others are added. */
+  have: string;
+  /** Names to add. */
+  terms: string[];
+}
+
+/**
+ * Writes the alternate names next to the name the CV already uses, visibly:
+ * "React" becomes "React (React.js, ReactJS)". The mention in the skills
+ * section is preferred. Names whose anchor is gone (an accepted rewrite
+ * removed it) are collected in one line at the end of the skills section,
+ * or of the CV. Inserted text is wrapped in change marks.
+ */
+export function applyAliases(text: string, inserts: AliasInsert[], language: "es" | "en" = "es"): string {
+  const leftovers: string[] = [];
+  for (const { have, terms } of inserts) {
+    if (!terms.length) continue;
+    const sec = skillsSection(text);
+    const firstHeading = text.search(/^[\u0001\u0002]*##\s/m);
+    let i = sec ? findTerm(text, have, sec[0], sec[1]) : -1;
+    if (i < 0) i = findTerm(text, have, Math.max(0, firstHeading));
+    if (i < 0) {
+      leftovers.push(...terms);
+      continue;
+    }
+    const end = i + have.length;
+    const inside = insideMark(text, i);
+    const add = ` (${terms.join(", ")})`;
+    text = text.slice(0, end) + (inside ? add : MARK_START + add + MARK_END) + text.slice(end);
+  }
+  if (leftovers.length) {
+    const label = language === "en" ? "Also" : "También";
+    const line = `${MARK_START}- **${label}:** ${leftovers.join(", ")}${MARK_END}`;
+    const sec = skillsSection(text);
+    if (sec) {
+      const before = text.slice(0, sec[1]).replace(/\s+$/, "");
+      text = before + "\n" + line + "\n" + (sec[1] < text.length ? "\n" + text.slice(sec[1]) : "");
+    } else {
+      text = text.replace(/\s+$/, "") + "\n" + line + "\n";
+    }
+  }
+  return text;
+}
+
 // --- word diff ---------------------------------------------------------------
 
 export interface DiffPart {

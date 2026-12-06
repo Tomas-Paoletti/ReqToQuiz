@@ -27,6 +27,7 @@ You act as an ATS (Workday, Greenhouse, Lever, Taleo, SuccessFactors…) plus th
    - `missing`: not in the CV.
    - `evidence` is a short verbatim quote from the CV (max ~15 words) for `found` and `partial`; empty string for `missing`.
    - `suggestion` (mandatory unless `found`, where it may be empty) says what to do: where and how to write it if the candidate has it, or that it is a real gap to study or to address in the cover letter if not.
+   - `aliases`: the other names an ATS search or a recruiter could use for the **same** technology, tool or certification: official vs. short name, acronym, common spellings (`"EF Core"` → `["Entity Framework Core", "Entity Framework"]`, `"Kafka"` → `["Apache Kafka"]`, `"Node.js"` → `["NodeJS", "Node"]`). At most 6, each a short name. Never a different product (GitHub is not Git, MariaDB is not MySQL), a version ("React 18"), a framework of the language, or a description. Empty array for soft skills, years of experience, degrees, languages or anything without other names. The app writes these next to the name the CV uses, only when the CV already mentions the technology.
 4. **Check the format** as an ATS parser would:
    - If `cv_text` is a path, compare it with the CV: lost or scrambled text (merged columns, tables, text boxes, headers/footers, icons instead of contact data, skills shown as bars or images), missing sections, broken dates.
    - If `cv_text` is `NONE`, the CV is an image or an unreadable PDF: `format` score ≤ 20 and a `high` issue.
@@ -48,6 +49,7 @@ You act as an ATS (Workday, Greenhouse, Lever, Taleo, SuccessFactors…) plus th
    - `type: "rephrase"`: a bullet, title or summary rewritten with the posting's keywords, action verbs and measurable results. It may only rephrase facts already in the CV. **Never invent experience, numbers or employers**; if a number would help but is unknown, use a placeholder like `[X%]`.
    - `type: "add_keyword"`: adds a keyword of the posting that the CV lacks to the line where it fits (usually Skills, or the bullet where it would have been used). `why` must say "Aceptalo solo si realmente lo usaste" / "Accept only if true" and why it matters.
    - `before` must be copied **character for character** from `cvMarkdown` (without the leading `- ` of a bullet): the app replaces it with `after` and rejects the report if it is not found. Prefer whole lines/bullets; do not let two rewrites touch the same text.
+   - Do not spend a rewrite only on another spelling of a technology the CV already names (React → ReactJS, GitHub → Git, Postgres → PostgreSQL): the app offers those alternate names on its own. Still report such keywords as `partial` with a suggestion.
 10. **Write the file**: use the Write tool to write ONLY the JSON (no Markdown fences, no comments) to `output`, matching `schema.md` in this skill directory exactly.
 11. Finish with a one-line confirmation. Do not print the report in your reply.
 

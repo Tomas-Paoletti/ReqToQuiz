@@ -20,9 +20,9 @@ Write a single JSON object with exactly these fields (no extra ones):
     { "requirement": "Inglés B2", "status": "unclear", "detail": "El CV no menciona el nivel de inglés." }
   ],
   "keywords": [
-    { "keyword": "Go", "importance": "required", "status": "found", "evidence": "Desarrollo de microservicios en Go", "suggestion": "" },
-    { "keyword": "Kubernetes", "importance": "required", "status": "missing", "evidence": "", "suggestion": "Si desplegaste en K8s, agregalo en Skills y en el bullet de despliegues de Empresa X." },
-    { "keyword": "CI/CD", "importance": "preferred", "status": "partial", "evidence": "automaticé los deploys", "suggestion": "Nombrá la herramienta (GitHub Actions, GitLab CI) y escribí CI/CD literal." }
+    { "keyword": "Go", "importance": "required", "status": "found", "evidence": "Desarrollo de microservicios en Go", "suggestion": "", "aliases": ["Golang"] },
+    { "keyword": "Kubernetes", "importance": "required", "status": "missing", "evidence": "", "suggestion": "Si desplegaste en K8s, agregalo en Skills y en el bullet de despliegues de Empresa X.", "aliases": ["K8s"] },
+    { "keyword": "CI/CD", "importance": "preferred", "status": "partial", "evidence": "automaticé los deploys", "suggestion": "Nombrá la herramienta (GitHub Actions, GitLab CI) y escribí CI/CD literal.", "aliases": ["integración continua", "continuous integration"] }
   ],
   "issues": [
     { "severity": "high", "area": "format", "problem": "El CV está en dos columnas y el ATS mezcla el texto.", "fix": "Usá una sola columna con secciones estándar." }
@@ -43,7 +43,7 @@ Write a single JSON object with exactly these fields (no extra ones):
 | `language` | `es` or `en` |
 | `categories` | exactly 4, ids `keywords`, `experience`, `education`, `format`, once each; `score` integer 0-100; `name` and `comment` non-empty |
 | `knockouts[]` | `status` `met`, `unclear` or `not_met`; `requirement` and `detail` non-empty. May be `[]` |
-| `keywords[]` | at least 5, no duplicates; `importance` `required` or `preferred`; `status` `found`, `partial` or `missing`; `evidence` non-empty unless `missing` (then `""`); `suggestion` non-empty unless `found` (may be `""` then) |
+| `keywords[]` | at least 5, no duplicates; `importance` `required` or `preferred`; `status` `found`, `partial` or `missing`; `evidence` non-empty unless `missing` (then `""`); `suggestion` non-empty unless `found` (may be `""` then); `aliases` array (may be empty) of up to 6 short other names of the same technology, never a different product, a version or a description |
 | `issues[]` | `severity` `high`, `medium` or `low`; `area` one of `format`, `keywords`, `experience`, `education`, `content`; `problem` and `fix` non-empty |
 | `strengths` | array of non-empty strings |
 | `rewrites[]` | at least 1; `type` `rephrase` or `add_keyword`; `section`, `before`, `after`, `why` non-empty; `before` must appear character for character in `cvMarkdown` (whitespace may differ) and `after` must differ from it |

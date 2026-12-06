@@ -52,6 +52,9 @@ type Keyword struct {
 	Status     string `json:"status"`     // found | partial | missing
 	Evidence   string `json:"evidence"`   // quote from the CV ("" when missing)
 	Suggestion string `json:"suggestion"`
+	// Other names of the same technology (EF Core for Entity Framework
+	// Core). Optional: reports made before it existed do not have it.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 type Issue struct {

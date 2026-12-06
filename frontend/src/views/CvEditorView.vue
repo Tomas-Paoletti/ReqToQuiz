@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { getAtsReport, type AtsReport, type QuizMeta } from "../api";
-import { applyChanges, parseCv, placeholders, stripMarks, wordDiff, type Change } from "../lib/cv";
+import { getAtsReport, type AliasSuggestion, type AtsReport, type QuizMeta } from "../api";
+import { applyAliases, applyChanges, parseCv, placeholders, stripMarks, wordDiff, type Change } from "../lib/cv";
 import { cvToPdf, download } from "../lib/cvPdf";
 
 const props = defineProps<{ id: string }>();
@@ -17,6 +17,40 @@ const edits = ref<string[]>([]);
 const editing = ref<number | null>(null);
 const busy = ref(false);
 const downloadError = ref("");
+const aliases = ref<AliasSuggestion[]>([]);
+/** Alternate names chosen to add, by term. */
+const aliasPick = ref<Record<string, boolean>>({});
+
+/** Where the alternate names go: in parentheses in the text, or hidden at the end of the PDF. */
+type AliasMode = "inline" | "hidden";
+const MODE_KEY = "reqtoquiz.aliasMode";
+const aliasMode = ref<AliasMode>("inline");
+try {
+  if (localStorage.getItem(MODE_KEY) === "hidden") aliasMode.value = "hidden";
+} catch {
+  /* storage unavailable */
+}
+watch(aliasMode, (m) => {
+  try {
+    localStorage.setItem(MODE_KEY, m);
+  } catch {
+    /* storage unavailable */
+  }
+});
+
+/**
+ * Start with the posting's own spelling plus the first common ones, at most
+ * two per technology, so the CV does not read like a list of synonyms.
+ * Sibling products (Bitbucket for Git) start off: only if really used.
+ */
+const defaultPick = () =>
+  Object.fromEntries(
+    aliases.value.flatMap((a) => {
+      const spellings = a.variants.filter((v) => !v.related);
+      const chosen = [...spellings.filter((v) => v.inPosting), ...spellings.filter((v) => !v.inPosting)].slice(0, 2);
+      return a.variants.map((v) => [v.term, chosen.includes(v)]);
+    }),
+  );
 
 const STORE_KEY = computed(() => `reqtoquiz.cv.${props.id}`);
 
@@ -26,6 +60,7 @@ function restore(n: number) {
     if (saved && saved.decisions?.length === n && saved.edits?.length === n) {
       decisions.value = saved.decisions;
       edits.value = saved.edits;
+      aliasPick.value = { ...defaultPick(), ...(saved.aliases ?? {}) };
       return;
     }
   } catch {
@@ -33,13 +68,17 @@ function restore(n: number) {
   }
   decisions.value = new Array(n).fill("pending");
   edits.value = report.value!.rewrites.map((r) => r.after);
+  aliasPick.value = defaultPick();
 }
 
 watch(
-  [decisions, edits],
+  [decisions, edits, aliasPick],
   () => {
     try {
-      localStorage.setItem(STORE_KEY.value, JSON.stringify({ decisions: decisions.value, edits: edits.value }));
+      localStorage.setItem(
+        STORE_KEY.value,
+        JSON.stringify({ decisions: decisions.value, edits: edits.value, aliases: aliasPick.value }),
+      );
     } catch {
       /* storage unavailable */
     }
@@ -52,6 +91,7 @@ onMounted(async () => {
     const res = await getAtsReport(props.id);
     meta.value = res.meta;
     report.value = res.report;
+    aliases.value = res.aliases ?? [];
     restore(res.report.rewrites.length);
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -70,8 +110,21 @@ const result = computed(() => {
   const changes: (Change | null)[] = rewrites.value.map((r, i) =>
     decisions.value[i] === "accepted" ? { before: r.before, after: edits.value[i] } : null,
   );
-  return applyChanges(cv, changes);
+  const applied = applyChanges(cv, changes);
+  if (aliasMode.value === "hidden") return applied;
+  const inserts = aliases.value.map((a) => ({
+    have: a.have,
+    terms: a.variants.filter((v) => aliasPick.value[v.term]).map((v) => v.term),
+  }));
+  return { ...applied, marked: applyAliases(applied.marked, inserts, report.value?.language) };
 });
+/** Names drawn invisibly after the CV in the PDF (hidden mode only). */
+const hiddenTerms = computed(() =>
+  aliasMode.value === "hidden"
+    ? [...new Set(aliases.value.flatMap((a) => a.variants.filter((v) => aliasPick.value[v.term]).map((v) => v.term)))]
+    : [],
+);
+const aliasCount = computed(() => Object.values(aliasPick.value).filter(Boolean).length);
 const finalText = computed(() => stripMarks(result.value.marked));
 const preview = computed(() => parseCv(result.value.marked));
 const pendingPlaceholders = computed(() => [...new Set(placeholders(finalText.value))]);
@@ -92,6 +145,7 @@ function acceptAllRephrases() {
 function reset() {
   decisions.value = decisions.value.map(() => "pending");
   edits.value = rewrites.value.map((r) => r.after);
+  aliasPick.value = defaultPick();
   editing.value = null;
 }
 
@@ -104,7 +158,7 @@ async function downloadPdf() {
   downloadError.value = "";
   busy.value = true;
   try {
-    download(await cvToPdf(finalText.value), baseName() + ".pdf");
+    download(await cvToPdf(finalText.value, hiddenTerms.value), baseName() + ".pdf");
   } catch (e) {
     downloadError.value = "No se pudo generar el PDF: " + (e as Error).message;
   } finally {
@@ -191,6 +245,49 @@ function downloadMd() {
           </div>
         </li>
       </ol>
+
+      <div v-if="aliases.length" class="aliases">
+        <h3>Otros nombres de tus tecnologías</h3>
+        <p class="muted">
+          Los ATS buscan palabras exactas: si el reclutador busca «ReactJS» y tu CV dice «React», puede no encontrarte.
+          Hay <strong>{{ aliasCount }}</strong> elegidos.
+        </p>
+        <div class="modes">
+          <label :class="{ on: aliasMode === 'inline' }">
+            <input v-model="aliasMode" type="radio" value="inline" />
+            <span><strong>Visibles</strong>, entre paréntesis al lado del nombre: «React (React.js, ReactJS)».</span>
+          </label>
+          <label :class="{ on: aliasMode === 'hidden' }">
+            <input v-model="aliasMode" type="radio" value="hidden" />
+            <span>
+              <strong>Ocultas</strong> al final del PDF, en texto blanco y chico. El ATS las lee; quien mira el PDF no
+              las ve.
+            </span>
+          </label>
+        </div>
+        <p v-if="aliasMode === 'hidden'" class="warn">
+          Ojo: muchos ATS le muestran al reclutador el texto extraído, y ahí estas palabras aparecen al final del CV.
+          También se ven si alguien selecciona todo el PDF. Algunos sistemas lo marcan como relleno de keywords.
+        </p>
+        <ul>
+          <li v-for="a in aliases" :key="a.keyword">
+            <span class="alias-head">
+              Tu CV dice <strong>{{ a.have }}</strong>
+              <template v-if="a.keyword.toLowerCase() !== a.have.toLowerCase()">
+                · el aviso pide <strong>{{ a.keyword }}</strong>
+              </template>
+            </span>
+            <span class="chips">
+              <label v-for="v in a.variants" :key="v.term" class="chip" :class="{ on: aliasPick[v.term], related: v.related }">
+                <input v-model="aliasPick[v.term]" type="checkbox" />
+                {{ v.term }}
+                <small v-if="v.inPosting">en el aviso</small>
+                <small v-if="v.related" class="only">solo si lo usaste</small>
+              </label>
+            </span>
+          </li>
+        </ul>
+      </div>
     </template>
   </section>
 
@@ -215,6 +312,10 @@ function downloadMd() {
         </component>
       </template>
     </div>
+
+    <p v-if="hiddenTerms.length" class="hidden-box">
+      <strong>Oculto al final del PDF</strong> (no se ve en el CV): {{ hiddenTerms.join(", ") }}
+    </p>
 
     <p v-if="pendingPlaceholders.length" class="error-box">
       Completá estos datos antes de descargar: <strong>{{ pendingPlaceholders.join(", ") }}</strong>. Tocá «Editar
@@ -277,6 +378,46 @@ textarea {
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .accept.on { background: var(--ok); border-color: var(--ok); color: #fff; }
 .reject.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+.aliases { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); }
+.aliases h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.aliases ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.alias-head { display: block; font-size: 0.92rem; margin-bottom: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.chip input { margin: 0; }
+.chip.on { border-color: var(--ok); background: var(--ok-soft); }
+.chip small { font-size: 0.72rem; color: var(--muted); }
+.chip small.only { color: #a16207; font-weight: 600; }
+.modes { display: grid; gap: 6px; margin: 8px 0; }
+.modes label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.modes label.on { border-color: var(--accent); background: var(--accent-soft); }
+.modes input { margin-top: 3px; }
+.hidden-box {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
 .preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .legend { font-size: 0.85rem; }
 mark { background: var(--ok-soft); color: inherit; border-radius: 3px; padding: 0 2px; }

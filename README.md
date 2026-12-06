@@ -378,6 +378,7 @@ En la pantalla principal elegí **Filtro ATS**, subí (o pegá) el requerimiento
 
 - Cada sugerencia se ve como un diff palabra por palabra (lo que se borra tachado, lo que se agrega resaltado) con **Aceptar**, **Rechazar** y **Editar texto**. Las de tipo *Agrega keyword* avisan que las aceptes solo si es verdad.
 - Abajo hay una vista previa del CV con los cambios aceptados resaltados.
+- **Otros nombres de tus tecnologías**: los ATS buscan palabras exactas, así que si tu CV dice «React» y el reclutador busca «ReactJS», puede no encontrarte. Para cada tecnología del aviso que tu CV ya menciona, el editor ofrece sus otros nombres (React.js / ReactJS, Git para GitHub, Postgres, MSSQL…) y los agrega entre paréntesis al lado del nombre que ya usás, como texto visible: `React (React.js, ReactJS)`. Vienen marcados hasta dos por tecnología, empezando por cómo lo escribe el aviso. Los productos hermanos (Bitbucket si tenés GitHub) solo se ofrecen si el aviso los pide y vienen desmarcados. Las tecnologías que tu CV no menciona no se ofrecen: eso es una brecha real, no un sinónimo. También se pueden poner **ocultas** al final del PDF (texto blanco de 6 pt): el ATS las extrae, pero quien mira el PDF no las ve. Ojo, muchos ATS le muestran al reclutador el texto extraído y ahí aparecen. El diccionario está en `backend/internal/ats/aliases.go`.
 - **Descargar CV en PDF** genera un PDF de una columna con texto real (no una imagen), que es lo que mejor leen los ATS. También se puede bajar en `.md`.
 - Si quedó algún dato por completar, como `[X%]`, la descarga se bloquea hasta que lo edites.
 - Tus decisiones se guardan en el navegador, así que podés volver más tarde.
@@ -412,7 +413,7 @@ El formato de `ats.json` está en [`schema.md`](.claude/skills/ats-check/schema.
 | `POST` | `/api/quizzes/{id}/attempts` | Guarda un intento: `{ "score": 80, "correct": 4, "total": 5 }`. |
 | `GET` | `/quizzes/{id}/` | Página del quiz. |
 | `GET` | `/ats/{id}/` | Informe ATS. |
-| `GET` | `/api/ats/{id}/report` | Informe ATS en JSON (con `cvMarkdown` y `rewrites`), lo usa el editor del CV. |
+| `GET` | `/api/ats/{id}/report` | Informe ATS en JSON (con `cvMarkdown` y `rewrites`) más `aliases`, los otros nombres de tecnologías que el CV ya menciona. Lo usa el editor del CV. |
 | `GET` | `/*` | Frontend Vue. |
 
 Ejemplo con curl:
@@ -450,7 +451,7 @@ Cada quiz vive en `data/quizzes/<id>/`, con un id del tipo `20261117-112145-0b23
 
 ```bash
 npm run dev       # backend Go en :8080 + Vite en :5173 con recarga en caliente
-npm test          # tests del backend (validación, mezcla y armado del quiz)
+npm test          # tests del backend (Go) y del editor del CV (node --test)
 npm --prefix frontend run typecheck
 ```
 

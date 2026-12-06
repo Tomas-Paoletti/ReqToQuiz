@@ -9,7 +9,7 @@
     "dev:web": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build && cd backend && go build -o ../reqtoquiz.exe .",
     "start": "node -e \"require('child_process').spawn(process.platform==='win32'?'reqtoquiz.exe':'./reqtoquiz.exe',['-open'],{stdio:'inherit'})\"",
-    "test": "cd backend && go test ./..."
+    "test": "cd backend && go test ./... && cd .. && npm --prefix frontend test"
   },
   "devDependencies": {
     "concurrently": "^9.2.5"

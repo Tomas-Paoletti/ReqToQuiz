@@ -253,7 +253,7 @@ func (s *Server) atsReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ats.Finalize(rep)
-	writeJSON(w, http.StatusOK, map[string]any{"meta": m, "report": rep})
+	writeJSON(w, http.StatusOK, map[string]any{"meta": m, "report": rep, "aliases": rep.Aliases()})
 }
 
 func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
