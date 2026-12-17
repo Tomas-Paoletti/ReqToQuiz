@@ -249,6 +249,7 @@ func Validate(r *Report) error {
 		if len(cv) >= 80 && !strings.Contains(cv, Normalize(rw.Before)) {
 			add("rewrites[%d]: before %q no aparece textual en cvMarkdown (copiá el texto exacto)", i, short(rw.Before))
 		}
+		errs = append(errs, checkRewriteFacts(i, rw, r.CVMarkdown, r.Keywords)...)
 	}
 
 	if len(errs) > 0 {
